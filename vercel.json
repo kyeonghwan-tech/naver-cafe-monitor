@@ -1,18 +1,3 @@
 {
-  "version": 2,
-  "functions": {
-    "api/posts.js": {
-      "runtime": "nodejs20.x"
-    }
-  },
-  "routes": [
-    {
-      "src": "/api/posts",
-      "dest": "/api/posts.js"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/web/index.html"
-    }
-  ]
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
 }

@@ -50,6 +50,29 @@
     .stat-sub{font-size:11px;color:#6b7280;margin-top:5px}
     .c-indigo{color:#6366f1} .c-red{color:#ef4444} .c-green{color:#22c55e}
 
+    /* 누적 통계 배너 */
+    .cumulative-bar{background:linear-gradient(135deg,#1a1a2e,#2d2d5e);border-radius:12px;padding:14px 22px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    .cum-label{font-size:11px;font-weight:700;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:1px;white-space:nowrap}
+    .cum-stats{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+    .cum-item{display:flex;flex-direction:column;align-items:center;gap:2px}
+    .cum-item span{font-size:22px;font-weight:800;color:#fff;line-height:1}
+    .cum-item small{font-size:10px;color:rgba(255,255,255,.45);white-space:nowrap}
+    .cum-pending span{color:#f87171}
+    .cum-comment span{color:#4ade80}
+    .cum-proposal span{color:#60a5fa}
+    .cum-done span{color:#a78bfa}
+    .cum-irrel span{color:#9ca3af}
+    .cum-sep{color:rgba(255,255,255,.18);font-size:18px}
+
+    /* 기간 탭 */
+    .period-row{display:flex;align-items:center;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+    .period-tab{padding:5px 13px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid #e5e7eb;color:#6b7280;background:#fff;transition:.15s}
+    .period-tab:hover{border-color:#6366f1;color:#6366f1}
+    .period-tab.active{background:#6366f1;color:#fff;border-color:#6366f1}
+    .period-custom{display:flex;align-items:center;gap:6px}
+    .period-input{font-size:12px;border:1px solid #e5e7eb;border-radius:6px;padding:4px 8px;color:#374151}
+    .period-cur-label{font-size:12px;color:#9ca3af;margin-left:2px}
+
     /* 메인 그리드 */
     .main-grid{display:grid;grid-template-columns:1fr 310px;gap:16px}
 
@@ -78,10 +101,7 @@
     .post-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px;gap:8px}
     .post-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     .board-tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px}
-    .tag-교육훈련{background:#dbeafe;color:#1d4ed8}
-    .tag-교육기획{background:#dcfce7;color:#15803d}
-    .tag-강사추천{background:#fef9c3;color:#854d0e}
-    .tag-자유게시판{background:#f3e8ff;color:#7e22ce}
+    .board-tag{background:#e0e7ff;color:#3730a3}
 
     .time-badge{display:flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap;flex-shrink:0}
     .time-fresh{color:#ef4444;font-weight:600}
@@ -100,6 +120,7 @@
     .s-comment{background:#dcfce7;color:#15803d}
     .s-proposal{background:#dbeafe;color:#1d4ed8}
     .s-done{background:#f3f4f6;color:#6b7280}
+    .s-irrelevant{background:#fef3c7;color:#92400e}
     .btn-open{background:#6366f1;color:#fff;font-size:11px;font-weight:600;padding:4px 10px;border-radius:6px;border:none;cursor:pointer}
     .btn-open:hover{background:#4f46e5}
 
@@ -168,6 +189,10 @@
     .modal-status-btn.active-status{border-color:#374151}
     .btn-open-naver{background:#03c75a;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:600;border:none;cursor:pointer;display:flex;align-items:center;gap:6px;text-decoration:none}
     .btn-open-naver:hover{background:#02a84a}
+    .btn-del{background:#fef2f2;color:#ef4444;border:1px solid #fecaca;font-size:13px;padding:4px 8px;border-radius:6px;cursor:pointer;transition:.15s}
+    .btn-del:hover{background:#ef4444;color:#fff}
+    .btn-del-modal{background:#fef2f2;color:#ef4444;border:1px solid #fecaca;font-size:12px;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer;transition:.15s}
+    .btn-del-modal:hover{background:#ef4444;color:#fff}
 
     /* 로딩 */
     .spinner{display:inline-block;width:14px;height:14px;border:2px solid #e5e7eb;border-top-color:#6366f1;border-radius:50%;animation:spin .6s linear infinite}
@@ -191,10 +216,7 @@
     <div class="nav-item" onclick="setFilter(null,'comment')"><span class="icon">💬</span>댓글 완료</div>
     <div class="nav-item" onclick="setFilter(null,'proposal')"><span class="icon">📄</span>제안서 발송</div>
     <div class="nav-label" style="margin-top:10px">게시판</div>
-    <div class="nav-item" onclick="setFilter('530',null)"><span class="icon">📚</span>교육훈련</div>
-    <div class="nav-item" onclick="setFilter('14',null)"><span class="icon">📋</span>교육기획</div>
-    <div class="nav-item" onclick="setFilter('334',null)"><span class="icon">🎤</span>강사추천</div>
-    <div class="nav-item" onclick="setFilter('3',null)"><span class="icon">💬</span>자유게시판</div>
+    <div id="sidebarBoards"></div>
   </nav>
   <div class="sidebar-footer">
     <div class="status-row"><div class="status-dot" id="statusDot"></div><span id="statusText">연결 중...</span></div>
@@ -213,10 +235,56 @@
   </div>
 
   <div class="content">
+
+    <!-- 쿠키 만료 경고 배너 -->
+    <div id="cookieWarning" style="display:none;align-items:center;gap:14px;background:#fef2f2;border:1.5px solid #fecaca;border-radius:10px;padding:14px 20px;margin-bottom:18px">
+      <span style="font-size:22px;flex-shrink:0">⚠️</span>
+      <div>
+        <div style="font-size:13px;font-weight:700;color:#dc2626">네이버 쿠키가 만료되었습니다</div>
+        <div style="font-size:12px;color:#b91c1c;margin-top:3px">.env 파일의 <strong>NAVER_NID_AUT</strong>, <strong>NAVER_NID_SES</strong> 값을 최신 쿠키로 교체하고 앱을 재시작해 주세요. 현재 게시글 탐지가 중단된 상태입니다.</div>
+      </div>
+    </div>
+
+    <!-- 누적 통계 배너 (6.11~) -->
+    <div class="cumulative-bar">
+      <span class="cum-label">📊 2026.6.11~</span>
+      <div class="cum-stats">
+        <div class="cum-item"><span id="cumTotal">-</span><small>총 탐지</small></div>
+        <div class="cum-sep">|</div>
+        <div class="cum-item cum-pending"><span id="cumPending">-</span><small>🔥 미응대</small></div>
+        <div class="cum-sep">|</div>
+        <div class="cum-item cum-comment"><span id="cumComment">-</span><small>💬 댓글완료</small></div>
+        <div class="cum-sep">|</div>
+        <div class="cum-item cum-proposal"><span id="cumProposal">-</span><small>📄 제안서</small></div>
+        <div class="cum-sep">|</div>
+        <div class="cum-item cum-done"><span id="cumDone">-</span><small>✅ 완료</small></div>
+        <div class="cum-sep">|</div>
+        <div class="cum-item cum-irrel"><span id="cumIrrel">-</span><small>➖ 해당없음</small></div>
+        <div class="cum-sep">|</div>
+        <div class="cum-item"><span id="cumDays">-</span><small>운영 일수</small></div>
+      </div>
+    </div>
+
+    <!-- 기간 필터 -->
+    <div class="period-row">
+      <button class="period-tab active" onclick="setPeriod(this,'today')">오늘</button>
+      <button class="period-tab" onclick="setPeriod(this,'week')">이번 주</button>
+      <button class="period-tab" onclick="setPeriod(this,'month')">이번 달</button>
+      <button class="period-tab" onclick="setPeriod(this,'all')">전체 (6.11~)</button>
+      <button class="period-tab" onclick="setPeriod(this,'custom')">직접 입력</button>
+      <div class="period-custom" id="customDatePicker" style="display:none">
+        <input type="date" id="dateFrom" class="period-input" value="2026-06-11">
+        <span style="color:#9ca3af;font-size:12px">~</span>
+        <input type="date" id="dateTo" class="period-input">
+        <button class="btn btn-primary btn-sm" onclick="applyCustomPeriod()">조회</button>
+      </div>
+      <span class="period-cur-label" id="periodCurLabel">오늘 기준</span>
+    </div>
+
     <!-- 통계 -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-label">오늘 탐지 게시글</div>
+        <div class="stat-label" id="statTotalLabel">오늘 탐지 게시글</div>
         <div class="stat-value c-indigo" id="statTotal">-</div>
         <div class="stat-sub" id="statMonth">이번달 누적: -건</div>
       </div>
@@ -246,12 +314,8 @@
           <span class="card-title">탐지된 게시글</span>
           <span class="card-badge" id="listBadge">로딩 중...</span>
         </div>
-        <div class="filter-row">
+        <div class="filter-row" id="filterRow">
           <div class="filter-chip active" onclick="boardFilter(this,null)">전체</div>
-          <div class="filter-chip" onclick="boardFilter(this,'530')">교육훈련</div>
-          <div class="filter-chip" onclick="boardFilter(this,'14')">교육기획</div>
-          <div class="filter-chip" onclick="boardFilter(this,'334')">강사추천</div>
-          <div class="filter-chip" onclick="boardFilter(this,'3')">자유게시판</div>
           <div class="filter-chip urgent-chip" onclick="statusFilter(this,'pending')">🔥 미응대</div>
           <div class="filter-sep"></div>
           <select class="sort-select" id="sortSelect" onchange="renderPosts()">
@@ -285,12 +349,7 @@
         <!-- 게시판별 현황 -->
         <div class="card">
           <div class="card-header"><span class="card-title">게시판별 현황 (오늘)</span></div>
-          <div id="boardStats">
-            <div class="board-row"><div class="board-dot"></div><span class="board-name">교육훈련</span><span class="board-cnt" id="b530">-</span></div>
-            <div class="board-row"><div class="board-dot"></div><span class="board-name">교육기획</span><span class="board-cnt" id="b14">-</span></div>
-            <div class="board-row"><div class="board-dot"></div><span class="board-name">강사추천</span><span class="board-cnt" id="b334">-</span></div>
-            <div class="board-row"><div class="board-dot"></div><span class="board-name">자유게시판</span><span class="board-cnt" id="b3">-</span></div>
-          </div>
+          <div id="boardStats"><div class="empty" style="padding:16px;font-size:12px">로딩 중...</div></div>
         </div>
 
         <!-- 시스템 설정 -->
@@ -324,7 +383,10 @@
     <div class="modal-body" id="modalBody"></div>
     <div class="modal-footer">
       <div class="modal-status-group" id="modalStatusGroup"></div>
-      <a id="modalNaverLink" href="#" target="_blank" class="btn-open-naver">N 네이버 원문 열기 ↗</a>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn-del-modal" onclick="deletePost(currentArticleId,true)">삭제</button>
+        <a id="modalNaverLink" href="#" target="_blank" class="btn-open-naver">N 네이버 원문 열기 ↗</a>
+      </div>
     </div>
   </div>
 </div>
@@ -336,6 +398,7 @@ function apiFetch(url, options = {}) {
     'ngrok-skip-browser-warning': '1',
     'Content-Type': 'application/json',
   }, options.headers || {});
+  options.cache = 'no-store';
   return fetch(url, options);
 }
 
@@ -344,15 +407,15 @@ let allPosts = [];
 let currentMenuId = null;
 let currentStatus = null;
 let currentArticleId = null;
+let BOARD_MAP = {};  // id → name, /api/boards 로 동적 구성
 
 const STATUS_MAP = {
-  pending:  { label:'🔥 미응대', cls:'s-pending' },
-  comment:  { label:'💬 댓글 완료', cls:'s-comment' },
-  proposal: { label:'📄 제안서 발송', cls:'s-proposal' },
-  done:     { label:'✅ 완료', cls:'s-done' },
+  pending:    { label:'🔥 미응대', cls:'s-pending' },
+  comment:    { label:'💬 댓글 완료', cls:'s-comment' },
+  proposal:   { label:'📄 제안서 발송', cls:'s-proposal' },
+  done:       { label:'✅ 완료', cls:'s-done' },
+  irrelevant: { label:'➖ 해당사항 아님', cls:'s-irrelevant' },
 };
-
-const BOARD_MAP = { '530':'교육훈련','14':'교육기획','334':'강사추천','3':'자유게시판' };
 
 // ── 시간 포맷 ─────────────────────────────────────────────────────
 function relativeTime(isoStr) {
@@ -388,10 +451,78 @@ function statusFilter(el, status) {
   renderPosts();
 }
 
-// ── 데이터 로드 ───────────────────────────────────────────────────
-async function loadStats() {
+// ── 기간 필터 상태 ────────────────────────────────────────────────
+let currentPeriodFrom = null;
+let currentPeriodTo   = null;
+
+function setPeriod(btn, period) {
+  document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const picker = document.getElementById('customDatePicker');
+  if (period === 'custom') { picker.style.display = 'flex'; return; }
+  picker.style.display = 'none';
+
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+  const LABELS = { today:'오늘 기준', week:'이번 주', month:'이번 달', all:'전체 (2026.6.11~)' };
+
+  let from = null, to = null;
+  if (period === 'week') {
+    const d = new Date(today);
+    const dow = d.getDay() || 7;
+    d.setDate(d.getDate() - dow + 1);
+    from = d.toISOString().slice(0, 10); to = todayStr;
+  } else if (period === 'month') {
+    from = todayStr.slice(0, 7) + '-01'; to = todayStr;
+  } else if (period === 'all') {
+    from = '2026-06-11'; to = todayStr;
+  }
+
+  currentPeriodFrom = from;
+  currentPeriodTo   = to;
+  document.getElementById('periodCurLabel').textContent = LABELS[period] || '';
+  const lbl = period === 'today' ? '오늘 탐지 게시글' : '기간 탐지 게시글';
+  document.getElementById('statTotalLabel').textContent = lbl;
+  loadStats(from, to);
+}
+
+function applyCustomPeriod() {
+  const from = document.getElementById('dateFrom').value;
+  const to   = document.getElementById('dateTo').value || new Date().toISOString().slice(0, 10);
+  if (!from) { alert('시작일을 입력하세요.'); return; }
+  currentPeriodFrom = from; currentPeriodTo = to;
+  document.getElementById('periodCurLabel').textContent = `${from} ~ ${to}`;
+  document.getElementById('statTotalLabel').textContent = '기간 탐지 게시글';
+  loadStats(from, to);
+}
+
+// ── 누적 통계 (6.11~) ─────────────────────────────────────────────
+async function loadCumulative() {
   try {
-    const r = await apiFetch('/api/stats');
+    const r = await apiFetch('/api/stats?from=2026-06-11');
+    const s = await r.json();
+    const st = s.by_status || {};
+    document.getElementById('cumTotal').textContent   = s.total_today;
+    document.getElementById('cumPending').textContent = st.pending    || 0;
+    document.getElementById('cumComment').textContent = st.comment    || 0;
+    document.getElementById('cumProposal').textContent= st.proposal   || 0;
+    document.getElementById('cumDone').textContent    = st.done       || 0;
+    document.getElementById('cumIrrel').textContent   = st.irrelevant || 0;
+    const days = Math.floor((Date.now() - new Date('2026-06-11')) / 86400000) + 1;
+    document.getElementById('cumDays').textContent    = days + '일';
+  } catch(e) { console.error('cumulative error', e); }
+}
+
+// ── 데이터 로드 ───────────────────────────────────────────────────
+async function loadStats(dateFrom = null, dateTo = null) {
+  try {
+    let url = '/api/stats';
+    const p = [];
+    if (dateFrom) p.push('from=' + dateFrom);
+    if (dateTo)   p.push('to='   + dateTo);
+    if (p.length) url += '?' + p.join('&');
+
+    const r = await apiFetch(url);
     const s = await r.json();
     document.getElementById('statTotal').textContent   = s.total_today;
     document.getElementById('statPending').textContent = s.pending_today;
@@ -405,11 +536,7 @@ async function loadStats() {
     document.getElementById('rsComment').textContent  = byStatus.comment  || 0;
     document.getElementById('rsProposal').textContent = byStatus.proposal || 0;
 
-    const byBoard = s.by_board || {};
-    document.getElementById('b530').textContent = (byBoard['교육훈련'] || 0) + '건';
-    document.getElementById('b14').textContent  = (byBoard['교육기획'] || 0) + '건';
-    document.getElementById('b334').textContent = (byBoard['강사추천'] || 0) + '건';
-    document.getElementById('b3').textContent   = (byBoard['자유게시판'] || 0) + '건';
+    renderBoardStats(s.by_board || {});
 
     const pending = s.pending_today || 0;
     const badge = document.getElementById('pendingBadge');
@@ -447,8 +574,79 @@ async function loadSystem() {
   }
 }
 
+// ── 게시판 목록 로드 ──────────────────────────────────────────────
+async function loadBoards() {
+  try {
+    const r = await apiFetch('/api/boards');
+    const boards = await r.json();
+    BOARD_MAP = {};
+    boards.forEach(b => { BOARD_MAP[b.id] = b.name; });
+    renderSidebarBoards(boards);
+    renderFilterChips(boards);
+  } catch(e) { console.error('boards error', e); }
+}
+
+const BOARD_COLORS = [
+  {bg:'#dbeafe',color:'#1d4ed8'},{bg:'#dcfce7',color:'#15803d'},
+  {bg:'#fef9c3',color:'#854d0e'},{bg:'#f3e8ff',color:'#7e22ce'},
+  {bg:'#ffedd5',color:'#c2410c'},{bg:'#fce7f3',color:'#be185d'},
+  {bg:'#e0f2fe',color:'#0369a1'},{bg:'#d1fae5',color:'#065f46'},
+];
+function boardColor(id) {
+  const idx = Math.abs(parseInt(id||0)) % BOARD_COLORS.length;
+  return BOARD_COLORS[idx];
+}
+
+function renderSidebarBoards(boards) {
+  const el = document.getElementById('sidebarBoards');
+  if (!el) return;
+  el.innerHTML = boards.map(b =>
+    `<div class="nav-item" onclick="setFilter('${b.id}',null)">
+       <span class="icon">📋</span>${escHtml(b.name)}
+     </div>`
+  ).join('');
+}
+
+function renderFilterChips(boards) {
+  const row = document.getElementById('filterRow');
+  if (!row) return;
+  // 전체·미응대 칩은 유지, 게시판 칩만 재생성
+  const existing = row.querySelectorAll('.filter-chip:not(.urgent-chip)');
+  existing.forEach(c => { if (c.textContent !== '전체') c.remove(); });
+
+  const frag = document.createDocumentFragment();
+  boards.forEach(b => {
+    const div = document.createElement('div');
+    div.className = 'filter-chip';
+    div.textContent = b.name;
+    div.onclick = () => boardFilter(div, b.id);
+    frag.appendChild(div);
+  });
+  // 미응대 칩 앞에 삽입
+  const urgentChip = row.querySelector('.urgent-chip');
+  row.insertBefore(frag, urgentChip);
+}
+
+function renderBoardStats(byBoard) {
+  const el = document.getElementById('boardStats');
+  if (!el) return;
+  // byBoard: { board_name → count }
+  const entries = Object.entries(byBoard).filter(([,v]) => v > 0);
+  if (entries.length === 0) {
+    el.innerHTML = '<div class="empty" style="padding:16px;font-size:12px">오늘 탐지된 게시글 없음</div>';
+    return;
+  }
+  el.innerHTML = entries.map(([name, cnt]) =>
+    `<div class="board-row">
+       <div class="board-dot"></div>
+       <span class="board-name">${escHtml(name)}</span>
+       <span class="board-cnt">${cnt}건</span>
+     </div>`
+  ).join('');
+}
+
 function loadAll() {
-  loadStats();
+  loadStats(currentPeriodFrom, currentPeriodTo);
   loadPosts();
   loadSystem();
 }
@@ -462,7 +660,7 @@ function renderPosts() {
 
   const sort = document.getElementById('sortSelect').value;
   if (sort === 'urgent') {
-    const order = ['pending','comment','proposal','done'];
+    const order = ['pending','comment','proposal','done','irrelevant'];
     posts.sort((a,b) => order.indexOf(a.status) - order.indexOf(b.status));
   }
 
@@ -479,7 +677,8 @@ function renderPosts() {
     const isUrgent = p.status === 'pending' && t.cls === 'time-fresh';
     const isUnread = p.status === 'pending';
     const itemCls  = isUrgent ? 'urgent' : (isUnread ? 'unread' : '');
-    const boardCls = 'tag-' + (p.board_name || '');
+    const bc = boardColor(p.menu_id);
+    const boardStyle = `background:${bc.bg};color:${bc.color}`;
     const kws = (p.keywords||[]).slice(0,3).map(k=>`<span class="keyword-tag">${k}</span>`).join('');
     const st  = STATUS_MAP[p.status] || STATUS_MAP.pending;
     const preview = (p.content||'').replace(/\s+/g,' ').trim().slice(0,120);
@@ -487,7 +686,7 @@ function renderPosts() {
     return `<div class="post-item ${itemCls}" onclick="openModal('${p.article_id}')">
       <div class="post-top">
         <div class="post-tags">
-          <span class="board-tag ${boardCls}">${p.board_name}</span>
+          <span class="board-tag" style="${boardStyle}">${p.board_name}</span>
           ${isUrgent ? '<span style="background:#fef2f2;color:#ef4444;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px">🔥 NEW</span>' : ''}
         </div>
         <span class="time-badge ${t.cls}">🕐 ${t.txt}</span>
@@ -499,6 +698,7 @@ function renderPosts() {
         <div class="post-actions">
           <button class="status-btn ${st.cls}" onclick="event.stopPropagation();cycleStatus('${p.article_id}',this)">${st.label}</button>
           <button class="btn-open" onclick="event.stopPropagation();window.open('${p.url}','_blank')">원문 ↗</button>
+          <button class="btn-del" onclick="event.stopPropagation();deletePost('${p.article_id}')">삭제</button>
         </div>
       </div>
     </div>`;
@@ -545,7 +745,7 @@ async function openModal(articleId) {
 }
 
 function renderModalStatus(currentSt) {
-  const statuses = ['pending','comment','proposal','done'];
+  const statuses = ['pending','comment','proposal','done','irrelevant'];
   document.getElementById('modalStatusGroup').innerHTML = statuses.map(s => {
     const info = STATUS_MAP[s];
     const isActive = s === currentSt;
@@ -575,7 +775,7 @@ function closeModal() {
 
 // ── 목록에서 상태 순환 변경 ───────────────────────────────────────
 async function cycleStatus(articleId, btn) {
-  const order = ['pending','comment','proposal','done'];
+  const order = ['pending','comment','proposal','done','irrelevant'];
   const post = allPosts.find(p => p.article_id === articleId);
   if (!post) return;
   const next = order[(order.indexOf(post.status) + 1) % order.length];
@@ -595,10 +795,42 @@ function escHtml(s) {
   return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// ── 게시글 삭제 ───────────────────────────────────────────────────
+async function deletePost(articleId, fromModal = false) {
+  if (!articleId) return;
+  if (!confirm('이 게시글을 목록에서 삭제할까요?')) return;
+  await apiFetch(`/api/posts/${articleId}`, { method: 'DELETE' });
+  allPosts = allPosts.filter(p => p.article_id !== articleId);
+  if (fromModal) closeModal();
+  renderPosts();
+  renderTimeline();
+  loadStats();
+}
+
+// ── 쿠키 유효성 확인 ─────────────────────────────────────────────
+async function checkCookieStatus() {
+  try {
+    const r = await apiFetch('/api/cookie-status');
+    const s = await r.json();
+    const banner = document.getElementById('cookieWarning');
+    banner.style.display = s.valid === false ? 'flex' : 'none';
+  } catch(e) { /* 서버 미연결 시 무시 */ }
+}
+
 // ── 초기화 + 자동 갱신 ───────────────────────────────────────────
+loadBoards();                           // 전체 게시판 목록 먼저 로드
 loadAll();
-setInterval(loadAll, 30000);        // 30초마다 전체 갱신
-setInterval(loadSystem, 5000);      // 5초마다 시스템 상태 (카운트다운)
+loadCumulative();                       // 6.11~ 누적 통계
+checkCookieStatus();                    // 시작 시 쿠키 상태 즉시 확인
+
+// dateTo 기본값 설정 (오늘)
+document.getElementById('dateTo').value = new Date().toISOString().slice(0, 10);
+
+setInterval(loadAll, 30000);            // 30초마다 전체 갱신
+setInterval(loadCumulative, 300000);    // 5분마다 누적 통계 갱신
+setInterval(loadSystem, 5000);          // 5초마다 시스템 상태 (카운트다운)
+setInterval(loadBoards, 3600000);       // 1시간마다 게시판 목록 갱신
+setInterval(checkCookieStatus, 300000); // 5분마다 쿠키 상태 확인
 </script>
 </body>
 </html>

@@ -2,19 +2,42 @@
 Flask REST API + 정적 웹 대시보드 서빙
 """
 
+import hmac
+import json
+import logging
 import os
 from datetime import datetime, timedelta
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 import db
 from config import POLL_INTERVAL_MINUTES, BOARDS
 
+logger = logging.getLogger(__name__)
+
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _WEB_DIR  = os.path.join(_BASE_DIR, "web")
+_ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 app = Flask(__name__, static_folder=_WEB_DIR, static_url_path="")
 
 _db_initialized = False
+
+
+@app.before_request
+def require_password():
+    password = os.environ.get("DASHBOARD_PASSWORD", "")
+    if not password:
+        if _ON_VERCEL:
+            # 비밀번호 없이 외부에 리드 정보가 열리지 않도록 막아 둠
+            return Response("DASHBOARD_PASSWORD 환경변수를 설정해야 대시보드가 열립니다.", 503)
+        return None
+    auth = request.authorization
+    if auth and hmac.compare_digest((auth.password or "").encode(), password.encode()):
+        return None
+    return Response(
+        "로그인이 필요합니다.", 401,
+        {"WWW-Authenticate": 'Basic realm="cafe-monitor", charset="UTF-8"'},
+    )
 
 @app.before_request
 def ensure_db():
@@ -22,6 +45,15 @@ def ensure_db():
     if not _db_initialized:
         db.init_db()
         _db_initialized = True
+
+
+@app.after_request
+def no_cache(response):
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
 
 
 # ── 정적 파일 ─────────────────────────────────────────────────────
@@ -43,7 +75,9 @@ def index():
 
 @app.route("/api/stats")
 def stats():
-    return jsonify(db.get_stats())
+    date_from = request.args.get("from")
+    date_to   = request.args.get("to")
+    return jsonify(db.get_stats(date_from=date_from, date_to=date_to))
 
 
 @app.route("/api/posts")
@@ -64,11 +98,17 @@ def post_detail(article_id):
     return jsonify(post)
 
 
+@app.route("/api/posts/<article_id>", methods=["DELETE"])
+def delete_post(article_id):
+    db.delete_post(article_id)
+    return jsonify({"ok": True, "article_id": article_id})
+
+
 @app.route("/api/posts/<article_id>", methods=["PATCH"])
 def update_post(article_id):
     body   = request.get_json(force=True)
     status = body.get("status")
-    valid  = {"pending", "comment", "proposal", "done"}
+    valid  = {"pending", "comment", "proposal", "done", "irrelevant"}
     if status not in valid:
         return jsonify({"error": f"status must be one of {valid}"}), 400
     db.update_status(article_id, status)
@@ -87,6 +127,19 @@ def system():
             remaining = max(0, secs)
         except Exception:
             pass
+
+    # 쿠키 상태
+    cookie_status = db.get_system_state("cookie_status") or "unknown"
+
+    # Cloudflare Tunnel URL (tunnel_manager.py가 저장한 파일)
+    tunnel_url = None
+    tunnel_url_file = os.path.join(_BASE_DIR, "data", "tunnel_url.txt")
+    try:
+        with open(tunnel_url_file, encoding="utf-8") as f:
+            tunnel_url = f.read().strip() or None
+    except FileNotFoundError:
+        pass
+
     return jsonify({
         "running":          True,
         "last_scan":        last,
@@ -94,12 +147,31 @@ def system():
         "remaining_secs":   remaining,
         "interval_minutes": POLL_INTERVAL_MINUTES,
         "boards":           BOARDS,
+        "cookie_status":    cookie_status,
+        "tunnel_url":       tunnel_url,
     })
 
 
 @app.route("/api/boards")
 def boards():
-    return jsonify(BOARDS)
+    stored = db.get_system_state("board_list")
+    if stored:
+        return jsonify(json.loads(stored))
+    from scraper import fetch_board_list
+    return jsonify(fetch_board_list())
+
+
+@app.route("/api/cookie-status")
+def cookie_status():
+    state = db.get_system_state("cookie_status")
+    return jsonify({"valid": {"ok": True, "expired": False}.get(state)})
+
+
+@app.before_request
+def block_local_only_routes():
+    # 스캔·서버 관리용 경로는 로컬 PC에서만 의미가 있고, 외부에 열리면 위험함
+    if _ON_VERCEL and request.path in ("/api/cron", "/api/setup-playwright", "/api/fix-content"):
+        abort(404)
 
 
 @app.route("/api/cron")
@@ -153,6 +225,42 @@ def fix_content():
     return jsonify({"output": r.stdout[-2000:], "error": r.stderr[-500:], "ok": r.returncode == 0})
 
 
-def run(host="0.0.0.0", port=5000, debug=False):
+def _run_background_scan():
+    """백그라운드 자동 스캔 — APScheduler에서 호출됩니다."""
+    try:
+        from scraper import scan_all_boards
+        articles = scan_all_boards()
+        now = datetime.now()
+        db.set_scan_times(last=now, next_=now + timedelta(minutes=POLL_INTERVAL_MINUTES))
+        if articles:
+            logger.info("백그라운드 스캔 완료 — 신규 %d건", len(articles))
+    except Exception as e:
+        logger.error("백그라운드 스캔 오류: %s", e, exc_info=True)
+
+
+def run(host="0.0.0.0", port=5000, debug=False, with_scheduler=True):
     db.init_db()
+    if with_scheduler:
+        _start_scheduler()
     app.run(host=host, port=port, debug=debug, use_reloader=False)
+
+
+def _start_scheduler():
+    from apscheduler.schedulers.background import BackgroundScheduler
+    scheduler = BackgroundScheduler(timezone="Asia/Seoul")
+    scheduler.add_job(
+        _run_background_scan, "interval",
+        minutes=POLL_INTERVAL_MINUTES,
+        id="cafe_monitor",
+        coalesce=True, misfire_grace_time=None, max_instances=1,
+    )
+    scheduler.start()
+    logger.info("자동 스캔 스케줄러 시작 — %d분 간격", POLL_INTERVAL_MINUTES)
+
+    # 서버 시작 직후 즉시 1회 스캔
+    import threading
+    threading.Thread(target=_run_background_scan, daemon=True).start()
+
+
+if __name__ == "__main__":
+    run()

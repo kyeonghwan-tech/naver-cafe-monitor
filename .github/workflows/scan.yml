@@ -1,0 +1,51 @@
+name: cafe-scan
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cafe-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-scan.txt
+
+      - run: pip install -r requirements-scan.txt
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('requirements-scan.txt') }}
+
+      - run: python -m playwright install --with-deps chromium
+
+      - name: Scan
+        run: python main.py --once
+        env:
+          NAVER_NID_AUT: ${{ secrets.NAVER_NID_AUT }}
+          NAVER_NID_SES: ${{ secrets.NAVER_NID_SES }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LOG_LEVEL: WARNING
+
+      # 공개 저장소의 예약 실행은 60일간 커밋이 없으면 GitHub가 자동으로 꺼버려서, 매번 다시 켜 둠
+      - name: Keep schedule enabled
+        if: always()
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/scan.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
