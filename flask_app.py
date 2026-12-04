@@ -25,6 +25,8 @@ _db_initialized = False
 
 @app.before_request
 def require_password():
+    if request.path == "/healthz":
+        return None
     password = os.environ.get("DASHBOARD_PASSWORD", "")
     if not password:
         if _ON_VERCEL:
@@ -150,6 +152,11 @@ def system():
         "cookie_status":    cookie_status,
         "tunnel_url":       tunnel_url,
     })
+
+
+@app.route("/healthz")
+def healthz():
+    return "ok"
 
 
 @app.route("/api/boards")
