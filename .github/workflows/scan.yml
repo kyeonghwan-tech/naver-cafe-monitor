@@ -42,6 +42,7 @@ jobs:
           NAVER_NID_SES: ${{ secrets.NAVER_NID_SES }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           LOG_LEVEL: WARNING
+          POLL_INTERVAL_MINUTES: "30"
 
       # 공개 저장소의 예약 실행은 60일간 커밋이 없으면 GitHub가 자동으로 꺼버려서, 매번 다시 켜 둠
       - name: Keep schedule enabled
