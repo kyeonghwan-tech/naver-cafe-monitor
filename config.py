@@ -5,8 +5,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # 클라우드(Vercel·GitHub Actions)는 UTC라서, 로컬에서 쌓인 기존 데이터와 같은 한국 시간으로 기록되게 맞춤
-os.environ["TZ"] = "Asia/Seoul"
+# Windows는 TZ 값을 POSIX 형식으로만 읽어 "Asia/Seoul"을 UTC로 처리하므로 tzset이 있는(리눅스) 환경에서만 적용
 if hasattr(time, "tzset"):
+    os.environ["TZ"] = "Asia/Seoul"
     time.tzset()
 
 # ── Naver 인증 쿠키 ──────────────────────────────────────────────
