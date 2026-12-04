@@ -197,9 +197,63 @@
     /* 로딩 */
     .spinner{display:inline-block;width:14px;height:14px;border:2px solid #e5e7eb;border-top-color:#6366f1;border-radius:50%;animation:spin .6s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
+
+    .menu-btn{display:none;background:none;border:none;font-size:22px;line-height:1;cursor:pointer;color:#1a1a2e;padding:6px 8px 6px 0}
+    .nav-backdrop{display:none}
+
+    /* 스마트폰 */
+    @media (max-width:768px){
+      .sidebar{width:260px;transform:translateX(-100%);transition:transform .2s ease}
+      body.nav-open .sidebar{transform:translateX(0)}
+      body.nav-open .nav-backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:90}
+      .nav-item{padding:13px 20px;font-size:14px}
+
+      .main{margin-left:0}
+      .menu-btn{display:inline-block}
+      .topbar{padding:0 12px;height:52px}
+      .topbar h1{display:flex;align-items:center}
+      .last-scan-text{font-size:11px}
+      .content{padding:12px 10px}
+
+      .cumulative-bar{padding:12px 14px;gap:8px}
+      .cum-stats{gap:6px 14px}
+      .cum-sep{display:none}
+      .cum-item span{font-size:17px}
+
+      .period-row,.filter-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+      .period-row::-webkit-scrollbar,.filter-row::-webkit-scrollbar{display:none}
+      .period-tab,.filter-chip{flex-shrink:0;padding:7px 13px}
+      .filter-row{padding:10px 12px}
+      .filter-sep{display:none}
+      .period-cur-label{flex-shrink:0}
+
+      .stats-grid{grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+      .stat-card{padding:12px}
+      .stat-card:nth-child(4){display:none}
+      .stat-label{font-size:11px}
+      .stat-value{font-size:20px}
+
+      .main-grid{grid-template-columns:1fr}
+      .card-header{padding:12px 14px}
+      .post-item{padding:14px}
+      .post-item.unread,.post-item.urgent{padding-left:11px}
+      .post-title{font-size:15px}
+      .post-preview{font-size:13px}
+      .post-bottom{flex-wrap:wrap;gap:10px}
+      .status-btn,.btn-open,.btn-del{font-size:12px;padding:7px 11px}
+
+      .modal-overlay{padding:0}
+      .modal{width:100%;height:100%;max-height:100dvh;border-radius:0}
+      .modal-header,.modal-body{padding:16px}
+      .modal-meta{padding:10px 16px}
+      .modal-footer{padding:12px 16px}
+      .modal-status-btn{padding:9px 12px}
+    }
   </style>
 </head>
 <body>
+
+<div class="nav-backdrop" onclick="toggleNav(false)"></div>
 
 <!-- 사이드바 -->
 <aside class="sidebar">
@@ -227,7 +281,7 @@
 <!-- 메인 -->
 <div class="main">
   <div class="topbar">
-    <h1>대시보드</h1>
+    <h1><button class="menu-btn" onclick="toggleNav()" aria-label="메뉴 열기">☰</button>대시보드</h1>
     <div class="topbar-right">
       <span class="last-scan-text" id="lastScanText">-</span>
       <button class="btn btn-outline btn-sm" onclick="loadAll()">🔄 새로고침</button>
@@ -300,7 +354,7 @@
       </div>
       <div class="stat-card">
         <div class="stat-label">탐지 주기</div>
-        <div class="stat-value" style="font-size:20px;padding-top:4px">10분</div>
+        <div class="stat-value" style="font-size:20px;padding-top:4px">30분</div>
         <div class="stat-sub c-green">● 정상 운영 중</div>
       </div>
     </div>
@@ -355,10 +409,9 @@
         <!-- 시스템 설정 -->
         <div class="card">
           <div class="card-header"><span class="card-title">시스템 정보</span></div>
-          <div class="setting-row"><span class="setting-label">탐지 주기</span><span class="badge-ok">10분 ✓</span></div>
+          <div class="setting-row"><span class="setting-label">탐지 주기</span><span class="badge-ok">30분 ✓</span></div>
           <div class="setting-row"><span class="setting-label">모니터링</span><span class="badge-ok" id="sysRunning">확인 중...</span></div>
-          <div class="setting-row"><span class="setting-label">PC 자동 시작</span><span class="badge-ok">등록됨 ✓</span></div>
-          <div class="setting-row"><span class="setting-label">GitHub 저장</span><span class="badge-ok">활성화 ✓</span></div>
+          <div class="setting-row"><span class="setting-label">실행 위치</span><span class="badge-ok">클라우드 (PC 꺼져도 동작)</span></div>
         </div>
 
         <!-- 최근 활동 -->
@@ -432,7 +485,12 @@ function relativeTime(isoStr) {
 function setFilter(menuId, status) {
   currentMenuId = menuId;
   currentStatus = status;
+  toggleNav(false);
   loadPosts();
+}
+
+function toggleNav(open) {
+  document.body.classList.toggle('nav-open', open);
 }
 
 function boardFilter(el, menuId) {
