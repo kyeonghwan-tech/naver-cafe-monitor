@@ -15,6 +15,7 @@ from bs4 import BeautifulSoup
 import time
 
 from config import CAFE_ID, CAFE_URL_NAME, BOARDS, EXCLUDE_BOARD_IDS, IT_KEYWORDS, NAVER_COOKIES, BOARD_SPECIAL_RULES
+from config import LEADERSHIP_KEYWORDS, LEADERSHIP_TITLE_REQUIRE
 import db
 
 logger = logging.getLogger(__name__)
@@ -66,16 +67,21 @@ def check_cookie_valid() -> dict:
 
     session = _make_session()
     try:
+        # 카페 첫 화면은 로그아웃 상태에서도 열리므로, 로그인이 필요한 본문 API로 판정
+        latest = fetch_article_list(BOARDS[0]["id"], page=1, per_page=5)
+        if not latest:
+            return {"valid": None, "error": "게시글 목록 조회 실패"}
         resp = session.get(
-            f"https://cafe.naver.com/{CAFE_URL_NAME}",
+            f"https://apis.naver.com/cafe-web/cafe-articleapi/v2.1/cafes/{CAFE_ID}/articles/{latest[0]['id']}",
+            params={"useCafeId": "true"},
             timeout=10,
-            allow_redirects=True,
         )
-        # 로그인 만료 시 nid.naver.com 으로 리다이렉트됨
-        if "nid.naver.com" in resp.url or "login.naver.com" in resp.url:
+        if resp.status_code == 200:
+            valid = True
+        elif "0004" in resp.text:  # errorCode 0004: 로그인하지 않았습니다
             valid = False
         else:
-            valid = "menuid=" in resp.text
+            return {"valid": None, "error": f"HTTP {resp.status_code}"}
         _cookie_cache["valid"] = valid
         _cookie_cache["ts"] = now
         logger.info("쿠키 유효성 검사: %s", "정상" if valid else "만료")
@@ -282,6 +288,14 @@ def contains_it_keyword(text: str) -> list[str]:
     return matched
 
 
+def match_leadership_request(title: str, content: str) -> list[str]:
+    """리더십 교육 의뢰 글이면 매칭된 리더십 키워드 반환."""
+    matched = [kw for kw in LEADERSHIP_KEYWORDS if kw in title or kw in content]
+    if matched and any(w in title for w in LEADERSHIP_TITLE_REQUIRE):
+        return matched
+    return []
+
+
 # ── 전체 모니터링 실행 ────────────────────────────────────────────
 
 def _match_special_rule(rule: dict, author: str, title: str, content: str) -> list[str]:
@@ -308,10 +322,11 @@ def scan_all_boards() -> list[dict]:
     # 쿠키 만료 시 조용히 실패하지 않고 즉시 중단
     cookie_status = check_cookie_valid()
     if cookie_status.get("valid") is False:
-        logger.error("쿠키 만료 — 스캔 중단. .env의 NAVER_NID_AUT/SES를 갱신하세요.")
+        # 게시글 목록은 로그인 없이도 보이므로 제목 기준 탐지는 계속하고, 본문만 못 읽음
+        logger.error("쿠키 만료 — 본문 없이 제목으로만 탐지합니다. .env의 NAVER_NID_AUT/SES를 갱신하세요.")
         db.set_system_state("cookie_status", "expired")
-        return []
-    db.set_system_state("cookie_status", "ok")
+    elif cookie_status.get("valid") is True:
+        db.set_system_state("cookie_status", "ok")
 
     seen_ids, seen_titles = db.get_seen_sets()
 
@@ -368,6 +383,8 @@ def scan_all_boards() -> list[dict]:
                         content            = fetch_article_content(article_id, browser_context=bctx)
                         matched_in_content = contains_it_keyword(content)
                         all_matched        = list(dict.fromkeys(matched_in_title + matched_in_content))
+
+                    all_matched = list(dict.fromkeys(all_matched + match_leadership_request(title, content)))
 
                     if all_matched:
                         article_url = (
