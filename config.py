@@ -187,3 +187,6 @@ DATABASE_URL  = os.getenv("DATABASE_URL", "")
 _BASE_DIR     = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR      = os.path.join(_BASE_DIR, "data")
 SEEN_POSTS_DB = os.path.join(DATA_DIR, "seen_posts.db")
+
+# 네이버 로그인을 유지하는 모니터 전용 브라우저 프로필 (naver_login.py로 한 번 로그인)
+BROWSER_PROFILE_DIR = os.path.join(DATA_DIR, "browser_profile")

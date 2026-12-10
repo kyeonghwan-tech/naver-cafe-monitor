@@ -6,6 +6,7 @@ Naver Cafe 스크래퍼
 """
 
 import json
+import os
 import re
 import logging
 
@@ -15,7 +16,7 @@ from bs4 import BeautifulSoup
 import time
 
 from config import CAFE_ID, CAFE_URL_NAME, BOARDS, EXCLUDE_BOARD_IDS, IT_KEYWORDS, NAVER_COOKIES, BOARD_SPECIAL_RULES
-from config import LEADERSHIP_KEYWORDS, LEADERSHIP_TITLE_REQUIRE
+from config import LEADERSHIP_KEYWORDS, LEADERSHIP_TITLE_REQUIRE, BROWSER_PROFILE_DIR
 import db
 
 logger = logging.getLogger(__name__)
@@ -315,18 +316,45 @@ def _match_special_rule(rule: dict, author: str, title: str, content: str) -> li
     return it_matched + matched if it_matched else []
 
 
-def scan_all_boards() -> list[dict]:
-    init_db()
-    results = []
+def _open_browser_context(p):
+    """전용 로그인 프로필이 있으면 그 로그인을 이어 쓰고, 없으면 .env 쿠키로 새 컨텍스트를 만든다.
 
-    # 쿠키 만료 시 조용히 실패하지 않고 즉시 중단
+    전용 프로필은 네이버가 쿠키를 갱신해도 자동 저장되어, 복사한 쿠키처럼 며칠 만에 만료되지 않음.
+    반환: (context, browser 또는 None)
+    """
+    if os.path.isdir(BROWSER_PROFILE_DIR):
+        ctx = p.chromium.launch_persistent_context(
+            BROWSER_PROFILE_DIR, headless=True, user_agent=HEADERS["User-Agent"],
+        )
+        found = {c["name"]: c["value"] for c in ctx.cookies("https://naver.com")
+                 if c["name"] in ("NID_AUT", "NID_SES")}
+        if len(found) == 2:
+            NAVER_COOKIES.update(found)  # 목록·로그인 확인용 requests에도 같은 로그인 사용
+            _cookie_cache["valid"] = None
+        return ctx, None
+
+    browser = p.chromium.launch(headless=True)
+    ctx = browser.new_context(user_agent=HEADERS["User-Agent"])
+    ctx.add_cookies([
+        {"name": "NID_AUT", "value": NAVER_COOKIES.get("NID_AUT", ""), "domain": ".naver.com", "path": "/"},
+        {"name": "NID_SES", "value": NAVER_COOKIES.get("NID_SES", ""), "domain": ".naver.com", "path": "/"},
+    ])
+    return ctx, browser
+
+
+def _record_cookie_status():
     cookie_status = check_cookie_valid()
     if cookie_status.get("valid") is False:
         # 게시글 목록은 로그인 없이도 보이므로 제목 기준 탐지는 계속하고, 본문만 못 읽음
-        logger.error("쿠키 만료 — 본문 없이 제목으로만 탐지합니다. .env의 NAVER_NID_AUT/SES를 갱신하세요.")
+        logger.error("네이버 로그인 만료 — 본문 없이 제목으로만 탐지합니다. 바탕화면 '카페모니터 네이버 로그인'을 실행하세요.")
         db.set_system_state("cookie_status", "expired")
     elif cookie_status.get("valid") is True:
         db.set_system_state("cookie_status", "ok")
+
+
+def scan_all_boards() -> list[dict]:
+    init_db()
+    results = []
 
     seen_ids, seen_titles = db.get_seen_sets()
 
@@ -342,14 +370,8 @@ def scan_all_boards() -> list[dict]:
     from playwright.sync_api import sync_playwright
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            bctx = browser.new_context(user_agent=HEADERS["User-Agent"])
-            bctx.add_cookies([
-                {"name": "NID_AUT", "value": NAVER_COOKIES.get("NID_AUT", ""),
-                 "domain": ".naver.com", "path": "/"},
-                {"name": "NID_SES", "value": NAVER_COOKIES.get("NID_SES", ""),
-                 "domain": ".naver.com", "path": "/"},
-            ])
+            bctx, browser = _open_browser_context(p)
+            _record_cookie_status()
 
             for board in boards:
                 menu_id    = board["id"]
@@ -407,7 +429,9 @@ def scan_all_boards() -> list[dict]:
 
                     mark(article_id, menu_id, title)
 
-            browser.close()
+            bctx.close()
+            if browser:
+                browser.close()
     except Exception as e:
         logger.error("scan_all_boards playwright 오류: %s", e, exc_info=True)
 
