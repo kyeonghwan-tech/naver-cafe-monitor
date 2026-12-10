@@ -10,7 +10,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE)
 os.chdir(BASE)
 
-from config import BROWSER_PROFILE_DIR, CAFE_ID, CAFE_URL_NAME  # noqa: E402
+from config import BROWSER_PROFILE_DIR, CAFE_ID, CAFE_URL_NAME, NAVER_STATE_PATH  # noqa: E402
 from update_cookie import restart_monitor  # noqa: E402
 
 LOGIN_URL = f"https://nid.naver.com/nidlogin.login?url=https://cafe.naver.com/{CAFE_URL_NAME}"
@@ -60,8 +60,20 @@ def main():
                     restart_monitor()
                     return
                 time.sleep(3)
-            print("로그인 확인 완료!")
+        # 네이버 로그인 쿠키는 창을 닫으면 지워지는 세션 쿠키라 파일로 따로 저장
+        ctx.storage_state(path=NAVER_STATE_PATH)
         ctx.close()
+
+        # 저장한 파일만으로 로그인이 되는지 새 브라우저에서 다시 확인
+        browser = p.chromium.launch(headless=True)
+        check = browser.new_context(storage_state=NAVER_STATE_PATH)
+        ok = logged_in(check, article_id)
+        browser.close()
+        if not ok:
+            print("로그인 정보를 저장했지만 다시 확인이 안 됩니다. 한 번 더 실행해 주세요.")
+            restart_monitor()
+            return
+        print("로그인 확인 및 저장 완료!")
 
     restart_monitor()
     print("모니터를 다시 시작했습니다. 1~3분 뒤 대시보드를 새로고침하세요.")

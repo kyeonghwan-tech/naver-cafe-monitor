@@ -190,3 +190,5 @@ SEEN_POSTS_DB = os.path.join(DATA_DIR, "seen_posts.db")
 
 # 네이버 로그인을 유지하는 모니터 전용 브라우저 프로필 (naver_login.py로 한 번 로그인)
 BROWSER_PROFILE_DIR = os.path.join(DATA_DIR, "browser_profile")
+# 로그인 쿠키 저장 파일 — 브라우저를 닫으면 지워지는 세션 쿠키까지 보존하고, 스캔마다 갱신 저장
+NAVER_STATE_PATH = os.path.join(DATA_DIR, "naver_state.json")

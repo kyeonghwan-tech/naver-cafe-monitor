@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 import time
 
 from config import CAFE_ID, CAFE_URL_NAME, BOARDS, EXCLUDE_BOARD_IDS, IT_KEYWORDS, NAVER_COOKIES, BOARD_SPECIAL_RULES
-from config import LEADERSHIP_KEYWORDS, LEADERSHIP_TITLE_REQUIRE, BROWSER_PROFILE_DIR
+from config import LEADERSHIP_KEYWORDS, LEADERSHIP_TITLE_REQUIRE, NAVER_STATE_PATH
 import db
 
 logger = logging.getLogger(__name__)
@@ -317,23 +317,22 @@ def _match_special_rule(rule: dict, author: str, title: str, content: str) -> li
 
 
 def _open_browser_context(p):
-    """전용 로그인 프로필이 있으면 그 로그인을 이어 쓰고, 없으면 .env 쿠키로 새 컨텍스트를 만든다.
+    """저장된 로그인 파일(naver_login.py가 만든 것)이 있으면 그 로그인으로, 없으면 .env 쿠키로 컨텍스트를 만든다.
 
-    전용 프로필은 네이버가 쿠키를 갱신해도 자동 저장되어, 복사한 쿠키처럼 며칠 만에 만료되지 않음.
-    반환: (context, browser 또는 None)
+    네이버 로그인 쿠키는 '브라우저 닫으면 삭제'되는 세션 쿠키라 브라우저 프로필에는 남지 않으므로
+    파일(storage_state)로 보존하고, 스캔이 끝날 때 갱신된 쿠키를 다시 저장한다.
+    반환: (context, browser)
     """
-    if os.path.isdir(BROWSER_PROFILE_DIR):
-        ctx = p.chromium.launch_persistent_context(
-            BROWSER_PROFILE_DIR, headless=True, user_agent=HEADERS["User-Agent"],
-        )
+    browser = p.chromium.launch(headless=True)
+    if os.path.isfile(NAVER_STATE_PATH):
+        ctx = browser.new_context(storage_state=NAVER_STATE_PATH, user_agent=HEADERS["User-Agent"])
         found = {c["name"]: c["value"] for c in ctx.cookies("https://naver.com")
                  if c["name"] in ("NID_AUT", "NID_SES")}
         if len(found) == 2:
             NAVER_COOKIES.update(found)  # 목록·로그인 확인용 requests에도 같은 로그인 사용
             _cookie_cache["valid"] = None
-        return ctx, None
+        return ctx, browser
 
-    browser = p.chromium.launch(headless=True)
     ctx = browser.new_context(user_agent=HEADERS["User-Agent"])
     ctx.add_cookies([
         {"name": "NID_AUT", "value": NAVER_COOKIES.get("NID_AUT", ""), "domain": ".naver.com", "path": "/"},
@@ -429,9 +428,10 @@ def scan_all_boards() -> list[dict]:
 
                     mark(article_id, menu_id, title)
 
+            if os.path.isfile(NAVER_STATE_PATH) and _cookie_cache["valid"]:
+                bctx.storage_state(path=NAVER_STATE_PATH)  # 네이버가 갱신한 쿠키를 보존
             bctx.close()
-            if browser:
-                browser.close()
+            browser.close()
     except Exception as e:
         logger.error("scan_all_boards playwright 오류: %s", e, exc_info=True)
 
