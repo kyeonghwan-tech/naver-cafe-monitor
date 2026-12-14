@@ -51,7 +51,18 @@ def main():
         else:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             page.goto(LOGIN_URL)
-            print("열린 창에서 네이버에 로그인해 주세요. ('로그인 상태 유지'를 켜 주세요)")
+            # '로그인 상태 유지'를 켜지 않으면 1시간 남짓 만에 로그인이 끊기므로 미리 체크해 둠
+            for sel in ("label[for='loginStay']", "#loginStay"):
+                try:
+                    box = page.locator(sel).first
+                    if box.count() and box.get_attribute("type") == "checkbox":
+                        box.check(timeout=2000)
+                    elif box.count():
+                        box.click(timeout=2000)
+                    break
+                except Exception:
+                    continue
+            print("열린 창에서 네이버에 로그인해 주세요. ('로그인 상태 유지'가 켜져 있는지 꼭 확인)")
             deadline = time.time() + TIMEOUT_SEC
             while not logged_in(ctx, article_id):
                 if time.time() > deadline:
@@ -62,7 +73,11 @@ def main():
                 time.sleep(3)
         # 네이버 로그인 쿠키는 창을 닫으면 지워지는 세션 쿠키라 파일로 따로 저장
         ctx.storage_state(path=NAVER_STATE_PATH)
+        keep = any(c["name"] == "NID_AUT" and c.get("expires", -1) > 0 for c in ctx.cookies())
         ctx.close()
+        if not keep:
+            print("\n※ '로그인 상태 유지' 없이 로그인되었습니다. 이렇게 하면 1시간쯤 뒤 로그인이 끊깁니다.")
+            print("  바탕화면 아이콘을 다시 실행해 '로그인 상태 유지'를 켜고 로그인해 주세요.\n")
 
         # 저장한 파일만으로 로그인이 되는지 새 브라우저에서 다시 확인
         browser = p.chromium.launch(headless=True)
