@@ -42,10 +42,15 @@ def main():
     article_id = fetch_article_list(BOARDS[0]["id"], page=1, per_page=5)[0]["id"]
     stop_monitor()
     time.sleep(2)
-    os.makedirs(BROWSER_PROFILE_DIR, exist_ok=True)
 
     with sync_playwright() as p:
-        ctx = p.chromium.launch_persistent_context(BROWSER_PROFILE_DIR, headless=False)
+        # 자동화 브라우저로 보이면 네이버가 '로그인 상태 유지'를 무시하고 1시간짜리 로그인만 주므로
+        # PC에 설치된 일반 Chrome으로 열고 자동화 표시를 끔
+        ctx = p.chromium.launch_persistent_context(
+            BROWSER_PROFILE_DIR + "_chrome", headless=False, channel="chrome",
+            ignore_default_args=["--enable-automation"],
+            args=["--disable-blink-features=AutomationControlled"],
+        )
         if logged_in(ctx, article_id):
             print("이미 로그인되어 있습니다.")
         else:
